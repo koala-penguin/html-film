@@ -765,7 +765,7 @@ void main(){
   float px = max(length(fwidth(vW)), 1e-5);
   vec3 b = fbmd(vW.xz*uDetail, px*uDetail), b2 = fbmd(vW.xz*uDetail*7.3 + 3., px*uDetail*7.3);
   if(vW.y < uClip) discard;
-  vec3 alb = vC*(.8 + .3*b.x)*(.9 + .2*b2.x);
+  vec3 alb = uDetail > 0. ? vC*(.8 + .3*b.x)*(.9 + .2*b2.x) : vC;   // detail 0: the vertex colours exactly
   vec3 n = normalize(g - vec3(b.y + b2.y*.4, 0., b.z + b2.z*.4)*uDetail*uBump);
   o = vec4(fogF(shadeP(alb, vW, n, g, 1., uRough, .03, 0.), vW), 0.);
 }`;
@@ -834,9 +834,12 @@ void main(){
   float d = length(vW - uCam);
   float f = clamp((1. - exp(-d*uFogDen)) * exp(-max(vW.y, 0.)*uFogH), 0., 1.) * uFog;
   if(uImg > .5){
+    // canvas and photo pixels are sRGB, premultiplied on upload: unpremultiply, convert to linear, premultiply again,
+    // so a hex drawn on a canvas matches the same hex on a box (F.hex)
+    vec3 lin = t.a > 1e-4 ? pow(clamp(t.rgb/t.a, 0., 1.), vec3(2.2))*t.a : vec3(0.);
     // picture: blank glowing card, a short flash, then the photo "develops"
     float dv = clamp(uDev, 0., 1.);
-    vec3 c = mix(vec3(t.a)*.55, t.rgb, smoothstep(.25, 1., dv)) * uColor;
+    vec3 c = mix(vec3(t.a)*.55, lin, smoothstep(.25, 1., dv)) * uColor;
     float fq = (dv - .3)*6.;
     c += vec3(t.a) * exp(-fq*fq) * 1.6;
     c = mix(c, uFogCol*t.a, f);
@@ -1889,7 +1892,7 @@ void main(){
   R.mesh = (m, o = {}) => {
     const Pg = R.pass === 'shadow' ? P.meshD : R.pass === 'z' ? P.meshZ : P.mesh;
     if (R.pass !== 'main') { gl.useProgram(Pg.p); set(Pg, 'uVP', R.vp); } else useLit(Pg);
-    set(Pg, 'uRough', o.rough === undefined ? 0.8 : o.rough); set(Pg, 'uDetail', o.detail || 1); set(Pg, 'uBump', o.bump === undefined ? 0.02 : o.bump); set(Pg, 'uClip', o.clip === undefined ? -1e9 : o.clip);
+    set(Pg, 'uRough', o.rough === undefined ? 0.8 : o.rough); set(Pg, 'uDetail', o.detail === undefined ? 1 : o.detail); set(Pg, 'uBump', o.bump === undefined ? 0.02 : o.bump); set(Pg, 'uClip', o.clip === undefined ? -1e9 : o.clip);
     gl.bindVertexArray(m.vao); gl.drawElements(gl.TRIANGLES, m.n, gl.UNSIGNED_INT, 0); gl.bindVertexArray(null);
   };
   R.points = (mesh, o = {}) => {

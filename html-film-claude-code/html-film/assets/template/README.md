@@ -24,7 +24,7 @@ Browsers block sound until someone clicks. For an unattended screen, double-clic
 | `src/engine.js` | WebGL2 renderer: physical sky and clouds, shadows, irradiance and reflection probes, volumetric light, TAA, grade |
 | `src/water.js`, `foliage.js`, `people.js`, `vehicles.js`, `props.js` | Add-on modules: FFT ocean, plants and grass, people, cars, props |
 | `src/audio.js` | Generated soundtrack and sound effects |
-| `src/world.js` | Shared builders (simple figures, curves) |
+| `src/world.js` | Shared builders (simple figures, curves, small round props such as mugs and lamp shades as one mesh) |
 | `src/main.js` | Timeline, words, ledger, controls, loop |
 | `assets-src/` + `tools/make-assets.py` | Optional photos and logo the user supplied, packed into `src/assets.js` |
 

@@ -70,9 +70,11 @@ It can also change a film it made before (words, facts, a scene, length).
 html-film-claude-code/html-film/   the skill for Claude Code (and other SKILL.md agents)
 html-film-claude-ai/html-film/     the same skill, SKILL.md tuned for the claude.ai sandbox
   SKILL.md                         the workflow the agent follows
-  references/                      engine API, modules, craft notes, the fictional example film and fact sheet
+  references/                      engine API, modules, craft notes, the fictional example film and fact sheet,
+                                   and office recipes (example-office-scenes.js)
   assets/template/                 the engine, add-on modules, fonts, build scripts and a 3-scene starter film
   assets/addons/map.js             optional map of any land, from the film's own outline
+  assets/addons/terminal-log.css   optional narrator restyled as a terminal window, for software topics
 scripts/package.py                 checks the two copies match, builds the release zips and the demo page
 docs/                              README images and the live demo (GitHub Pages)
 ```

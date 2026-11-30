@@ -131,7 +131,7 @@ List item:
 - `ry`: facing (see the rotation convention; local forward is +Z).
 - `h`: height in m (default 1.72).
 - `pose`, and `ph`: per-person random 0..1, used for phase and variation.
-- `speed`, `path`: optional walking: m/s along the facing, looping over `path` metres (default 20); use with the `'walk'` pose.
+- `speed`, `path`: optional walking: m/s along the facing, looping over `path` metres (default 20); use with the `'walk'` pose (see "Walking from A to B" below).
 - `outfit: { top, bottom, shoes, skin, hair, vestColor }`: linear RGB colours (`hairStyle`, `vest`, `sleeves`, `glasses` may also go in `outfit`).
 - `hairStyle`: 0 short, 1 long, 2 tied/bun, 3 very short, 4 curly.
 - `vest`: 0/1, a hi-vis safety vest with reflective stripes.
@@ -156,16 +156,28 @@ Poses:
 - `'plant'`: crouched or kneeling, placing a plant.
 - `'carry'`: a box held in front.
 - `'clap'`.
+- `'type'`: seated on a 0.46 m seat at a 0.73 m desk, typing in bursts with short pauses, each hand moving a little differently, eyes on the screen. The hands land on a keyboard whose centre is about 0.26 m from the desk centre toward the seat.
+- `'sit'`: the same seat, leaning on the desk with the forearms resting on it, the head turning slowly (a meeting, listening, thinking).
+- `'call'`: standing, a phone flat against the right ear, its screen toward the cheek (switched off, as phones are during a call), the head held still and tipped toward it.
+
+Seated poses (`'type'`, `'sit'`): put `p` 0.72 m behind the centre of the desk, facing the desk (`ry` toward it). The scene draws the chair (seat top 0.46 m) and the desk (top 0.73 m, about 0.8 m deep); the thighs rest on the seat and the feet stand flat. At a meeting table, treat each seat as facing its own 0.8 m deep desk whose near edge is the table edge.
+
+**Walking from A to B.** With `speed` and `path`, the walking position is `p + forward * ((time*speed + ph*path) mod path - path/2)`, forward = `(-sin ry, 0, cos ry)`. To start at A at scene time `t0`: set `ph: 0` and `p = A + forward*path/2`, give the walker its own handle, and draw it with `R.people(h, { time: t - t0 })` only while `0 < t - t0 < path/speed`: stop drawing it before it loops back (or earlier, before it reaches a wall). `references/example-office-scenes.js` (`morning`) does this.
+
+**Pose changes are swaps between handles.** A pose is fixed per person in the list, so a person who sits down, stands up or takes a call is two handles (one per pose) drawn one after the other. A swap in view pops: do it while the camera looks away or something passes in front. For a recurring character, make one handle per pose with the same look (`outfit`, `h`, `fem`, `build`, `hairStyle`, `ph`) so it reads as the same person (`golden` in the office example).
+
+**Level of detail.** Background people more than about 4 m from the camera use `lod: 1` (one handle for them all); people nearer use `lod: 0`.
 
 What it draws (believable people at 3 to 60 m; the weakest point is a face closer than about 3 m):
 
 - **Body:** one procedurally generated smooth mesh with adult proportions (about 7.5 heads tall). Head with skull, jaw and chin, ears, nose and brow as geometry; neck; torso shaped through chest, shoulders, waist and hips; upper and lower arms; hands with four two-joint fingers and a thumb (lod 0; lod 1 keeps a mitt); thighs, shins, feet in shoes. Built from lofted profiles or capsules that overlap smoothly at joints. `fem` and `build` morphs are applied in the vertex shader.
+- **Neck and neckline:** the neck is short and thick (radius 0.071 m at its base to 0.062 m at the top), and the torso's top rows (the shoulders and trapezius, up to 1.56 m) rise to meet it at the back and sides, so the neck base sits at about 0.855 of the height and people read right from behind and seated. In front the torso dips (by up to 4.2 cm) so the front of the neck stays visible. The shirt collar is a band lying on that neckline, high at the back and low in front. The hairline at the nape comes down to 1.597 m to meet the neck. The torso table in `people.js` is commented: do not lower or narrow its top rows (the neck turns long and thin).
 - **Skeleton:** 17 bones (pelvis, spine, chest, neck, head, and left and right upper arm, forearm, hand, thigh, shin, foot), 2-bone blending at the joints (attribute 15: second bone, weight). A bone pass writes each person's bone matrices into a float texture once per frame (needs `EXT_color_buffer_float`, like the engine's HDR targets); the vertex shader fetches them.
 - **Animation:** pose angles from pose, time, `ph` and `beat`, evaluated in the bone pass. Natural timing, secondary motion, and per-person variation: no two people in sync, no robotic symmetry.
 - **Clothes:** regions by vertex attribute (skin, top, bottom, shoes, hair), coloured per instance. Procedural fold and crease normals and subtle fabric weave. The hi-vis vest is fluorescent with silver retro-reflective stripes that flare toward the light and camera.
 - **Hair:** a shaped cap per style (long falls down the back, bun at the back, curly as a noisy bumped surface) with a ragged hairline, strands radiating from the crown and two Kajiya-Kay highlights (lod 0).
 - **Face:** nose, brow, jaw and ears as geometry; eyes, brows and lips painted in the shader. Skin uses `gSkin` (red-shifted wrap lighting), slightly redder cheeks. Cloth has sheen at grazing angles.
-- **LOD:** lod0 is about 11.6k triangles per person (close-ups, up to about 100 people); lod1 about 1.5k (crowds of 1,300).
+- **LOD:** lod0 is about 11.8k triangles per person (close-ups, up to about 100 people); lod1 about 1.5k (crowds of 1,300, and anyone further than about 4 m).
 - **Passes:** shadow and z supported.
 
 In the example film:
@@ -173,6 +185,8 @@ In the example film:
 - `'concert'`: about 1,300 audience members seen from behind and above in a town hall, warm stage light and coloured beams, a few phones up. On stage, a singer at a mic stand, with 2 guitarists, a keyboard player and a drummer behind a kit.
 - `'logistics'`: 18 warehouse workers in orange hi-vis, seen from 7 to 85 m above.
 - `'trees'`: 28 volunteers in orange or yellow hi-vis, digging, planting and carrying, 5 to 40 m away.
+
+In the office example (`references/example-office-scenes.js`): workers typing and sitting at desks (lod 0 near the camera, lod 1 behind), a worker seen over the shoulder, a colleague walking from A to B, a stand-up group, a meeting at a table, a typing-to-call pose swap.
 
 ## 5. vehicles.js
 
