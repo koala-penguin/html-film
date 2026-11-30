@@ -9,7 +9,7 @@ Everything a scene can use. Files in `src/`, loaded in this order by `index.html
 3. Words (`say`)
 4. Ledger (`print`)
 5. Boxes and their materials
-6. Terrain, meshes, points, beams, text and images
+6. Terrain, meshes, points, beams, text, images, screens and sprites
 7. Light and look (`env`)
 8. Shadows, probes and reflections
 9. Sky, clouds and volumetric light
@@ -76,7 +76,7 @@ The narrator device: a strip of paper bottom-right that prints facts as the film
 - `[t, { total: ['LINE', 'LINE'], thanks: 'THANK YOU' }]` closing block: rule, big lines, barcode, thanks line
 - `[t, { tear: 1 }]` paper tears off and flies away (end of film)
 
-Each row plays a printer sound. Restyle `#receipt` in `src/index.html` to match the film's device (ticket stub, boarding pass, logbook page, lab notebook, scoreboard); the DOM stays the same.
+Each row plays a printer sound. Restyle `#receipt` in `src/index.html` to match the film's device (ticket stub, boarding pass, logbook page, lab notebook, scoreboard); the DOM stays the same. For software topics, `assets/addons/terminal-log.css` turns it into a terminal window (`$ command` head, `› LABEL ... VALUE` rows, a blinking cursor at the end); its header says how to add it.
 
 ## 5. Boxes and their materials
 
@@ -111,7 +111,7 @@ Wet ground: with `env.wet` > 0, material 1 tops get damp and mirror-flat puddles
 
 Dynamic meshes: `F.boxes(list, true)`, then each frame change `list[i].p` etc. and call `F.updateBoxes(mesh, list)` (keep to a few hundred boxes). Guard with `if (this._t !== t)` because `draw` runs several times per frame. Rough budget per scene: 15,000 boxes.
 
-## 6. Terrain, meshes, points, beams, text and images
+## 6. Terrain, meshes, points, beams, text, images, screens and sprites
 
 **Terrain** (rolling ground, hills, coasts, meadows):
 
@@ -128,6 +128,8 @@ y = F.H(x, z, { amp, freq, tilt, off });   // the same height in JS, to stand th
 m = F.mesh({ p: Float32Array, n: Float32Array, c: Float32Array /* per-vertex linear colour */, idx: Uint32Array });
 R.mesh(m, { rough: 0.8, detail: 1, bump: 0.02, clip: -1e9 /* discard below this y */ });
 ```
+
+`detail` scales a world-space noise that varies the colour and, with `bump`, the normal (good for terrain and relief); `detail: 0` keeps the vertex colours exactly. Small round props (mugs, lamp shades, fruit) are easiest through the `W` mesh helpers (section 11).
 
 **Points** (glowing dots: lamp glows, stars, city lights, sparks, tail lights):
 
@@ -164,6 +166,21 @@ R.image(tex, { p, ry, rx, h, color: [1, 1, 1], dev /* 0..1 the photo "develops" 
 ```
 
 `F.img` holds the decoded images: `F.img.photos[name]`, `F.img.logo`, `F.img.logoInk` (see Step 4 in the instructions for `tools/make-assets.py`).
+
+Canvas and photo pixels are sRGB: the image shader turns them into linear light (unpremultiply, `pow 2.2`, premultiply), so a hex drawn on a canvas matches the same hex on a box (`F.hex`).
+
+**Text and images are unlit.** Scene light does not reach them, so set their brightness by hand with `color`: screens 1.5 to 1.8 by day (so they hold up against daylight), about 1.0 at night; signs and paper about what the light around them would give. Pass `fog: 0` for things close to the camera.
+
+**Ink on lit paper** (a whiteboard, a notebook, sticky notes, a printed sheet): draw the paper as a box (so it is lit, shadowed and reflects), then an ink-only image (a transparent canvas with only the strokes) 2 to 3 mm in front of it. Dark ink over the lit paper reads right in any light. `reveal` writes it on; several ink images, each revealed after the one before, draw a diagram layer by layer.
+
+**Screens** (monitors, phones, tablets, signs with an interface):
+
+- Draw the app on a canvas with the glass's shape, at about 2,000 to 2,300 px per metre: 1280 x 740 for a 0.56 x 0.34 m monitor. Make it believable: real layouts with the type, colours and density of the kind of app (a code editor with syntax colours, a highlighted current line and a terminal panel; an issue tracker; a pull request diff; a chat), and content that changes with the story.
+- Build each canvas once in `build()` (`F.canvasTex`), never per frame. For a change on screen, make another canvas and crossfade: draw the old image, then the new one over it with `opacity` 0 to 1 (same plane: the depth test passes). Small overlays (a notification, a cursor, ghost text) are separate small images or whole variants of the canvas.
+- Put the image 3 mm in front of the screen face of the monitor box, `h` = glass height. A monitor turned toward a viewer: the image's `ry = atan2(viewer.x - x, viewer.z - z)` and the box's rotation `a: [0, 0, -ry, 0]` (images and boxes turn in opposite senses).
+- Brightness by hand (above). The light a screen throws on a face at night is a weak blue point light in `env.lights`.
+
+**Small sprites turned to the camera** (a moth, a bird far away, sparks, a leaf): draw an image every frame with `ry = Math.atan2(R.cam[0] - x, R.cam[2] - z)` so it faces the camera, in the main pass only (`if (R.pass === 'main' && R.cam)`). Animate it by switching between 2 or 3 canvases (wing up, middle, down) on time, not by redrawing a canvas.
 
 ## 7. Light and look (`env`)
 
@@ -235,6 +252,18 @@ cam(t) { const c = track(t); c.up = [0, 0, -1]; return c; }    // looking straig
 - `W.push`, `W.mul(rgb, k)`, `W.mix(a, b, t)`, `W.rot(x, z, dx, dz, ry)`
 - `W.person(L, x, y, z, rotY, topColour, { k, arms: 'up', a })` and `W.tree(L, x, y, z, size, t0, colour)`: box fallbacks when a module is missing
 - `W.curve(a, control, b, step)` points along a quadratic curve: `{ pts: [{ p, d, u }], len }`
+- Small round props as one lit mesh (boxes look like boxes within 1 to 2 m of the camera). Positions are world space in metres, colours linear (`F.hex`), `rotY` as for boxes. Collect every part in one builder in `build()`, then draw it every pass so it casts shadows:
+
+  ```js
+  const M = W.meshB();
+  W.ell(M, centre, [rx, ry, rz], colour, nu = 16, nv = 10, rotY = 0);   // ellipsoid: fruit, a stone, a mouse, a lamp base
+  W.cup(M, baseCentre, radius, height, colour, drinkColour, handleRotY); // mug: outer wall, rim, inner wall, drink, handle
+                                                                          // drinkColour null: empty; handleRotY null: no handle (a pot, a glass)
+  W.shade(M, openingCentre, rBottom, rTop, height, colour, insideColour); // lamp shade opening downward (negative height: upward),
+                                                                          // inner wall 3 mm inside the outer one so they do not flicker
+  mesh = W.toMesh(M);                                                     // F.mesh of everything collected
+  R.mesh(mesh, { rough: 0.32, detail: 0, bump: 0 });                      // in draw()
+  ```
 - Add-on modules (people, plants and grass, cars, props, ocean): `references/modules.md`. Test with `typeof F.people === 'function'` before using one.
 - `map.js` add-on (a map of any land, real or invented; no map data ships with it): `const map = W.map({ land, lonlat, km, towns, ridges, peaks, snow })` from the film's own coastline polygons (map units, north is -z; or `lonlat: true` for real [lon, lat] outlines such as Natural Earth). Then `map.xz(a, b)`, `map.inside(x, z)`, `map.bounds`, `map.lights(n, seed, { from })` night lights by population, `map.coast()` coast dots, `map.land()` a relief mesh `{ mesh, H }` (draw with `R.mesh(land.mesh, { clip: 0 })` over `env.ocean: 1`). Full API in the header of `map.js`; a worked invented country is `LAND` in `references/example-scenes.js`.
 

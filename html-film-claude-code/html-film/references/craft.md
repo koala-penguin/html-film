@@ -22,7 +22,7 @@ Instead, look through the facts (or the story) for **one small, physical, specif
 
 Then pick:
 
-- **A narrator device that belongs to the topic.** It replaces a presenter and carries the numbers. Retail: a receipt. Travel: a boarding pass or luggage tag. Shipping: a logbook. Science: a lab notebook. Sport: a scoreboard. Software: a terminal or changelog. Hospitality: an order docket. A life: letters or a diary. An event: a ticket or a programme. Nature: a field notebook or a tide table. A lesson: an exercise book. Fiction: something the characters would carry, or no device at all. Restyle `#receipt` in `index.html` to match.
+- **A narrator device that belongs to the topic.** It replaces a presenter and carries the numbers. Retail: a receipt. Travel: a boarding pass or luggage tag. Shipping: a logbook. Science: a lab notebook. Sport: a scoreboard. Software: a terminal or changelog (`assets/addons/terminal-log.css` is a terminal window). Hospitality: an order docket. A life: letters or a diary. An event: a ticket or a programme. Nature: a field notebook or a tide table. A lesson: an exercise book. Fiction: something the characters would carry, or no device at all. Restyle `#receipt` in `index.html` to match.
 - **A recurring motif** that comes back changed (the window, the tape square).
 - **Match cuts** between scenes: end one scene on a shape the next one starts with (window light to room, tape square to warehouse floor).
 - **Words in the world** where they would really be: signs, floor markings, whiteboards, shop signs. Overlay words only for the story itself.
@@ -40,6 +40,13 @@ Reliable arcs, to bend to the topic:
 - **A made-up story:** a world and a want → an obstacle → attempts → a turn → an ending that echoes the opening image.
 
 Length: about 6 minutes is 13 to 15 scenes of 20 to 32 s each; 3 minutes is 7 or 8; 90 s is 4 or 5. Vary the rhythm: a fast scene (motorway, speed, drums) after a still one (room, piano). Put the musical high point (a song, a crowd) about three quarters through. Vary the light too: night, interior, golden hour, bright day, back to night.
+
+**Places.** Every place in the film must be where the topic really happens.
+
+- Vary the light by time of day in the topic's own places (the same office at dawn, noon, golden hour and night) instead of adding a park, a field, a beach or a street for variety.
+- Use the setting the audience expects: a staff film about work is set at work, not at home.
+- A fact about somewhere else goes on the ledger, not into a new scene.
+- An implied place is fine when the line on screen says why (a data centre for a deploy, a warehouse for a delivery).
 
 Plan each scene as a row: id, what we see, the line(s) on screen, the ledger line, the fact and its source row, the transition in, the light recipe (section 5), the sound idea.
 
@@ -64,10 +71,17 @@ Plan each scene as a row: id, what we see, the line(s) on screen, the ledger lin
 - If the user asked for positive content only, leave out controversies, and leave out private details of individuals (relationships, wealth) even when they are public.
 - Write down what you left out on purpose and why.
 - Company websites often block automated fetching; search results usually carry the text. Note when a fact came that way.
+- Yearly reports and surveys (annual reports, industry surveys, rankings): search for the newest edition first, and use an older one only when no newer one has the figure. Show the year on screen with every survey figure (in the line or on the ledger row), and never mix figures from different years in one line.
+- PDFs that WebFetch returns as binary: download the file into a new empty folder and extract its text with pypdf, running Python isolated and with UTF-8 output (`pip install pypdf` if it is missing):
+
+  ```bash
+  curl -sL -o pdfs/report.pdf "<url>"
+  PYTHONIOENCODING=utf-8 python -I -c "import sys; from pypdf import PdfReader; print('\n'.join(p.extract_text() or '' for p in PdfReader(sys.argv[1]).pages))" pdfs/report.pdf
+  ```
 
 ## 5. Look: light recipes that worked
 
-Start each scene from the closest recipe, then adjust it to this film's place, hour and mood: a recipe is a tested starting point for light, not a look to copy. All values are from the example film (`references/example-scenes.js`, search the scene id). After the light is set, measure `key` (section 7) and use `ae` 0.3 to 0.6.
+Start each scene from the closest recipe, then adjust it to this film's place, hour and mood: a recipe is a tested starting point for light, not a look to copy. Values are from the example film (`references/example-scenes.js`, search the scene id); rows marked "office" are from a tested office film, and `references/example-office-scenes.js` shows each of them (search the id; that file then tuned `exp` and measured `key` on its own frames). After the light is set, measure `key` (section 7) and use `ae` 0.3 to 0.6.
 
 | scene type (example id) | sky and sun | exposure | light and atmosphere |
 | --- | --- | --- | --- |
@@ -81,6 +95,10 @@ Start each scene from the closest recipe, then adjust it to this film's place, h
 | Dark hall with LEDs (`build`) | black sky, weak key | `exp` 1.3, `bloom` 1.2, `key` 0.0078 | ambient `sky` 0.06 so shapes stay visible, LED strips (m 4) emission about 2.5, `streak` 0.5 |
 | Stage and crowd (`concert`) | black sky | `exp` 1.2, `bloom` 1.6, `key` 0.0096 | coloured key lights with `shadowLights`, beam `spots`, `volDen` 0.04 haze, box `refl` over the hall |
 | Night aerial of lights (`nation`) | `atmo: 1, night: 1, alt: 3`, `stars` 0.9, `ocean: 1` | `exp` 1.25, `bloom` 1.6 | `ao: 0`, points 0.07 to 0.16 units, coast dots 0.32, relief mesh |
+| Day office (office: `morning`, `blinds`) | `atmo: 1`, sun through the window wall | `exp` 1.0, `key` 0.087 to 0.2 | `shadow: { n: 3, far: 40 }`, `gi` 8 × 3 × 5, box `refl`, 3 cool ceiling lights radius 6, `volDen` 0.008; blinds (slats with gaps) for striped sun |
+| Night desk lamp (office: `night`) | `atmo: 1, night: 1` | `exp` 1.75, `key` 0.014 to 0.017 | the lamp as a point light with `shadowLights` and a `spots` cone, a weak blue point light for the screens |
+| Blue-hour city (office: `dawn`) | `atmo: 1`, sun 2° below the horizon (`sunDir` y -0.04), `sunCol` about 0.06 | `exp` 1.6, `key` 0.0245 | `dof` 0.15, lit windows (m 2), traffic and street lamps as points |
+| Data centre (office: `dc`) | black sky | `exp` 1.3, `bloom` 1.2, `key` 0.065 | 4 lights radius 6 over the aisle, server LEDs as points, polished tiles (m 1 variant 3) with `refl` |
 
 - Dark materials in linear light are darker than they look in hex: asphalt `#2c2d32`, not `#141519`.
 - Emission: windows 2 to 7, screens 3 to 5, LED strips about 2.5, lamp heads up to 10. Above that, bloom floods the frame.
@@ -106,6 +124,7 @@ Start each scene from the closest recipe, then adjust it to this film's place, h
 - Details: `?look=x,y,z,tx,ty,tz,fov&env=dof:0` puts the camera anywhere in the `?at` scene: look at people, plants, cars and signs from 2 to 5 m, and from the film's real camera distance. Fix what looks wrong at the distance the film actually shows it first.
 - Light experiments without editing: `?env=exp:1.2,volDen:0.01,sunDir:0.5|0.3|0.2`.
 - Check the browser console after the first load: shader compile errors print the numbered source; there must be no errors or warnings.
+- After editing a module or the engine, look in a fresh browser context (in Playwright, `page.context().browser().newContext()` for each check, then close it). The preview server lets the browser reuse old files, so a page in the same context can show the code from before the edit; turning the cache off in DevTools is not enough.
 - Screenshots from browser automation land relative to its own working folder (often the repository root, not the film folder); keep them in a git-ignored folder and move them out when done.
 - Window hidden behind others? Some browsers throttle it to 1 fps; frames still render correctly, but never trust timings from it.
 
@@ -147,6 +166,16 @@ Avoid in scenes:
 - Browsers block sound until a click. The Sound button handles people; `play.cmd` (with its own browser profile) handles unattended screens.
 - `rays` above about 0.3 at sunset tints the frame green-yellow.
 - Optional `<script>` tags for files that do not exist give 404s in the unbuilt preview: add `assets.js` and `map.js` tags only when those files are there.
+- A camera straight behind a seated person's head hides their screen. Frame over the shoulder, 0.3 to 0.5 m to the side.
+- A pose swap (one handle replaced by another) pops in view. Swap while the camera looks away or something passes in front (`references/modules.md`, people).
+- A camera passing in front of a seated person shows their face up close. Move behind or beside people, or pass them at 3 m or more.
+- Floor and ceiling slabs bigger than the facade stick out in outside shots. Keep slabs inside the facade's footprint, and end the facade box under the slab, not inside it.
+- Glow points behind a surface are hidden (points test depth). Move them a few mm in front of it (server LEDs 4 mm in front of the panel).
+- Two mesh surfaces in the same place flicker. Move one 2 to 3 mm in (a lamp shade's inner wall, a sticky note over a screen image).
+- Tilt-shift (`dof`) blurs the top of wide exterior shots. Turn `dof` down (0.15 or less) for wide exteriors.
+- A tall narrator panel covers the subject. About 300 units high is enough (the terminal window add-on is 455 x 300).
+- Buildings across the street taller than an upper-floor office stop a low sun (morning, golden hour) from ever reaching it. Keep the near row lower than the floor and let rows further back rise to the skyline.
+- From an upper floor, a flat ground plane running to the horizon reads as a desert. Fill the view with rows of buildings (or terrain) out to the haze.
 
 ## 9. The quality bar
 
@@ -156,6 +185,9 @@ The target is a film people take for a real, well-shot place, at every distance 
 - **Surfaces read up close.** Use the procedural materials (brick, timber, polished concrete, cardboard, facades with rooms) rather than plain colours; wet ground at night with `mirror`; glossy things reflect something.
 - **Living things are modules, not boxes.** People from `people.js` (lod 0 within about 40 m, lod 1 for crowds), plants and grass from `foliage.js`, cars from `vehicles.js`, props from `props.js`. Plants in a field sit in grass (`F.grass` + `meadow` terrain), not on bare green. Anything the modules do not cover (an animal, a boat, a local plant, a machine) is built to the same standard, not left as boxes.
 - **The world is dressed.** A street has poles and wires, signs, bins, a parked car or a moving one; a room has things on the desk; a field has variation (tussocks, spray spots round plantings, a few dry blades). Empty places look like renders.
+- **Small things near the camera are round meshes, not boxes.** Mugs, lamp shades, a mouse, fruit, stones: `W.cup`, `W.shade`, `W.ell` (engine API section 11) or a module. Within 1 to 2 m a box reads as a box.
+- **Screens show real app content that changes with the story.** Canvases at the glass's shape with the layout, type and colours of the kind of app, crossfading as the scene moves on (engine API section 6), never a flat glowing rectangle.
+- **People look right from behind.** A short neck with the shoulders rising to it, standing and seated; check a close-up from behind at about 1.5 m.
 - **Nothing breaks the illusion at the camera's real distance.** Walk every scene with `?look` at 2 to 5 m from the main subjects. Known weak spot: faces closer than about 3 m (eyes are painted); frame people from further away or from behind.
 - **The horizon is closed.** No terrain edge, no void past the end of a street.
 - **Clean and fast enough.** Console clean, every transition looked at, speed measured (section 7).

@@ -1,0 +1,60 @@
+/* Add-on narrator style: the receipt (#receipt) restyled as a terminal window, for software topics (a deploy,
+   an outage, a release, a day in a dev team). Pure CSS on the receipt's DOM: main.js and the print API stay the same.
+
+   Use: paste these rules at the END of the <style> block in src/index.html, after the receipt rules, so they win.
+   (build.mjs inlines fonts.css and scripts only; a <link> to this file would be left out of the built film.)
+
+   What each print row becomes (scenes.js `print`):
+     [t, { head: ['deploy --prod', 'service: checkout', 'region: eu-west'] }]   "$ deploy --prod", grey lines under it
+     [t, 'TESTS', '1,204 PASSED']                                              "› TESTS ........ 1,204 PASSED", value in green
+     [t, { total: ['SHIPPED.', 'FRIDAY 17:40'], thanks: 'exit 0' }]           bold white lines, a blinking block cursor
+     [t, { tear: 1 }]                                                         the window lifts away and fades
+   A window about 455 x 300 units (1 unit = 1/1920 of the width) sits at the bottom right, 90 units in from both
+   edges; old lines scroll off the top. Set the title with --term-title (a CSS string), the accent with --term-acc.
+   Keep it about this size: a taller narrator covers the subject of the shot.
+
+   Gotcha: the blinking cursor is the .bar element (the receipt's barcode). Its blink must be listed in the same
+   rule as the print animation (.bar.new{animation: feed ..., cur ...}): `#receipt .new` sets `animation` to the
+   print feed, and a separate blink rule would be replaced by it. */
+#receipt{--term-title:"day.log";--term-acc:#5ee38a;--term-txt:rgba(214,222,231,.92);--term-dim:rgba(214,222,231,.5);
+  right:calc(var(--u)*90);bottom:calc(var(--u)*90);width:calc(var(--u)*455);height:calc(var(--u)*300);overflow:hidden;
+  border-radius:calc(var(--u)*12);background:rgba(11,13,17,.76);border:1px solid rgba(255,255,255,.12);
+  -webkit-backdrop-filter:blur(14px) saturate(1.15);backdrop-filter:blur(14px) saturate(1.15);
+  box-shadow:0 calc(var(--u)*26) calc(var(--u)*80) rgba(0,0,0,.55);
+  opacity:0;transform:translateY(calc(var(--u)*28));transition:transform .9s cubic-bezier(.2,.7,.2,1),opacity .9s}
+#receipt.on{opacity:1;transform:none}
+#receipt.tear{transition:transform 1.5s cubic-bezier(.5,0,.75,.2),opacity 1.2s ease-in;transform:translateY(calc(var(--u)*-70)) scale(.97);opacity:0}
+
+/* title bar: three dots and the title */
+#receipt::before{content:var(--term-title);position:absolute;left:0;right:0;top:0;height:calc(var(--u)*34);z-index:1;
+  display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.05);border-bottom:1px solid rgba(255,255,255,.08);
+  font:500 calc(var(--u)*15)/1 "IBM Plex Mono",monospace;letter-spacing:.06em;color:var(--term-dim)}
+#receipt::after{content:"";position:absolute;z-index:2;top:calc(var(--u)*11.5);left:calc(var(--u)*15);width:calc(var(--u)*11);height:calc(var(--u)*11);border-radius:50%;
+  background:#e5534b;box-shadow:calc(var(--u)*18) 0 0 #d9a73a,calc(var(--u)*36) 0 0 #4cb860}
+
+/* the screen: newest line at the bottom, older lines scroll off the top */
+#receipt .paper{top:calc(var(--u)*34);bottom:0;max-height:none;background:none;color:var(--term-txt);transform:none;box-shadow:none;
+  padding:calc(var(--u)*14) calc(var(--u)*22) calc(var(--u)*20);font:400 calc(var(--u)*17)/1.55 "IBM Plex Mono",monospace;
+  -webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 calc(var(--u)*30));mask-image:linear-gradient(to bottom,transparent 0,#000 calc(var(--u)*30))}
+
+/* head: "$ command" and grey lines under it */
+#receipt .head{align-items:flex-start;text-align:left;gap:0;padding-bottom:.15em}
+#receipt .head b,#receipt .head img.logo+b{font-weight:500;font-size:1em;letter-spacing:0;line-height:inherit;color:#fff}
+#receipt .head b::before{content:"$ ";color:var(--term-acc)}
+#receipt .head span{font-size:1em;letter-spacing:0;color:var(--term-dim)}
+#receipt .head img.logo{display:none}
+#receipt .rule{border-top:0;margin:.2em 0}
+
+/* rows: "› LABEL ..... VALUE", the value in the accent green */
+#receipt .row{gap:.45em}
+#receipt .k::before{content:"› ";color:var(--term-acc)}
+#receipt .d{border-bottom:calc(var(--u)*2) dotted rgba(214,222,231,.26)}
+#receipt .v{color:var(--term-acc);font-weight:500}
+
+/* ending: the total as bold white lines, the barcode as a blinking block cursor */
+#receipt .motto{text-align:left;color:#fff;font-weight:600;font-size:1.12em;letter-spacing:.01em;line-height:1.35;margin:.25em 0 .1em}
+#receipt .bar{width:.6em;height:1.1em;margin:.1em 0 0;background-image:none!important;background-color:var(--term-acc);animation:cur 1.06s steps(1) infinite}
+#receipt .bar.new{animation:feed .55s ease-out both,cur 1.06s steps(1) .55s infinite}
+#receipt .thanks{text-align:left;letter-spacing:.04em;font-size:.9em;color:var(--term-dim)}
+@keyframes cur{50%{opacity:0}}
+@media (prefers-reduced-motion:reduce){#receipt .bar,#receipt .bar.new{animation:none}}

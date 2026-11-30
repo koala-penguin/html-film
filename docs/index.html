@@ -1005,7 +1005,7 @@ void main(){
   float px = max(length(fwidth(vW)), 1e-5);
   vec3 b = fbmd(vW.xz*uDetail, px*uDetail), b2 = fbmd(vW.xz*uDetail*7.3 + 3., px*uDetail*7.3);
   if(vW.y < uClip) discard;
-  vec3 alb = vC*(.8 + .3*b.x)*(.9 + .2*b2.x);
+  vec3 alb = uDetail > 0. ? vC*(.8 + .3*b.x)*(.9 + .2*b2.x) : vC;   // detail 0: the vertex colours exactly
   vec3 n = normalize(g - vec3(b.y + b2.y*.4, 0., b.z + b2.z*.4)*uDetail*uBump);
   o = vec4(fogF(shadeP(alb, vW, n, g, 1., uRough, .03, 0.), vW), 0.);
 }`;
@@ -1074,9 +1074,12 @@ void main(){
   float d = length(vW - uCam);
   float f = clamp((1. - exp(-d*uFogDen)) * exp(-max(vW.y, 0.)*uFogH), 0., 1.) * uFog;
   if(uImg > .5){
+    // canvas and photo pixels are sRGB, premultiplied on upload: unpremultiply, convert to linear, premultiply again,
+    // so a hex drawn on a canvas matches the same hex on a box (F.hex)
+    vec3 lin = t.a > 1e-4 ? pow(clamp(t.rgb/t.a, 0., 1.), vec3(2.2))*t.a : vec3(0.);
     // picture: blank glowing card, a short flash, then the photo "develops"
     float dv = clamp(uDev, 0., 1.);
-    vec3 c = mix(vec3(t.a)*.55, t.rgb, smoothstep(.25, 1., dv)) * uColor;
+    vec3 c = mix(vec3(t.a)*.55, lin, smoothstep(.25, 1., dv)) * uColor;
     float fq = (dv - .3)*6.;
     c += vec3(t.a) * exp(-fq*fq) * 1.6;
     c = mix(c, uFogCol*t.a, f);
@@ -2129,7 +2132,7 @@ void main(){
   R.mesh = (m, o = {}) => {
     const Pg = R.pass === 'shadow' ? P.meshD : R.pass === 'z' ? P.meshZ : P.mesh;
     if (R.pass !== 'main') { gl.useProgram(Pg.p); set(Pg, 'uVP', R.vp); } else useLit(Pg);
-    set(Pg, 'uRough', o.rough === undefined ? 0.8 : o.rough); set(Pg, 'uDetail', o.detail || 1); set(Pg, 'uBump', o.bump === undefined ? 0.02 : o.bump); set(Pg, 'uClip', o.clip === undefined ? -1e9 : o.clip);
+    set(Pg, 'uRough', o.rough === undefined ? 0.8 : o.rough); set(Pg, 'uDetail', o.detail === undefined ? 1 : o.detail); set(Pg, 'uBump', o.bump === undefined ? 0.02 : o.bump); set(Pg, 'uClip', o.clip === undefined ? -1e9 : o.clip);
     gl.bindVertexArray(m.vao); gl.drawElements(gl.TRIANGLES, m.n, gl.UNSIGNED_INT, 0); gl.bindVertexArray(null);
   };
   R.points = (mesh, o = {}) => {
@@ -3407,21 +3410,23 @@ void main(){
    F.people(list, { lod }) builds one smooth, procedurally modelled adult body (head with nose, brow, ears and jaw; neck;
    shaped torso; arms, hands with fingers (lod 0); legs; shoes; 5 hair styles; hi-vis vest; phone; microphone), skinned
    to 17 bones with 2-bone blending at the joints, instanced per person. A bone pass computes each person's pose and
-   bone matrices once per frame into a float texture (51 x people), so the 9 or so geometry passes only fetch 2 matrices. lod 0 is about 10k triangles (close-ups), lod 1 about 1.2k (crowds).
+   bone matrices once per frame into a float texture (51 x people), so the 9 or so geometry passes only fetch 2 matrices. lod 0 is about 11.8k triangles (close-ups), lod 1 about 1.5k (crowds, anyone further than about 4 m).
    R.people(handle, { time, beat }) draws it in 'shadow', 'z' and 'main'. Pose angles are computed in the vertex shader
    from the pose, time, a per-person phase and the music beat, so nobody moves in sync.
    list item: { p, ry, h, pose, ph, outfit: { top, bottom, shoes, skin, hair, hairStyle, vest, vestColor, sleeves }, build, fem, t0 }
-   poses: stand, walk, cheer, sway, phone, sing, guitar, keys, drum, dig, plant, carry, clap. Local forward is +Z. */
+   poses: stand, walk, cheer, sway, phone, sing, guitar, keys, drum, dig, plant, carry, clap, type, sit, call. Local forward is +Z.
+   type and sit are seated on a 0.46 m seat at a 0.73 m desk: put p 0.72 m behind the desk centre, facing the desk
+   (the scene draws the chair and desk). call stands with a phone at the right ear, its screen toward the cheek. */
 (() => {
   const { gl, program, set, useLit, buf, attr, NOISE, LIGHT, Z_FS, DEPTH_FS } = F.ext;
   const R = F.R;
-  const POSES = { stand: 0, sway: 1, cheer: 2, phone: 3, clap: 4, sing: 5, guitar: 6, keys: 7, drum: 8, dig: 9, plant: 10, carry: 11, walk: 12 };
+  const POSES = { stand: 0, sway: 1, cheer: 2, phone: 3, clap: 4, sing: 5, guitar: 6, keys: 7, drum: 8, dig: 9, plant: 10, carry: 11, walk: 12, type: 13, sit: 14, call: 15 };
   // skeleton: rest joint positions for a 1.75 m adult (left = +x), parents
   const PAR = [-1, 0, 1, 2, 3, 2, 5, 6, 2, 8, 9, 0, 11, 12, 0, 14, 15];
   const JR = [[0, 0.97, 0], [0, 1.08, -0.005], [0, 1.26, -0.01], [0, 1.47, -0.012], [0, 1.575, -0.01],
     [0.185, 1.43, -0.01], [0.212, 1.155, -0.012], [0.225, 0.905, 0.01], [-0.185, 1.43, -0.01], [-0.212, 1.155, -0.012], [-0.225, 0.905, 0.01],
     [0.095, 0.93, 0], [0.1, 0.51, 0.012], [0.105, 0.09, -0.012], [-0.095, 0.93, 0], [-0.1, 0.51, 0.012], [-0.105, 0.09, -0.012]];
-  const RG = { skin: 0, top: 1, bottom: 2, shoe: 3, hair: 4, upperArm: 8, foreArm: 9, vest: 10, phone: 11, mic: 12, belt: 13, face: 14, frame: 15, lens: 16, box: 17 };
+  const RG = { skin: 0, top: 1, bottom: 2, shoe: 3, hair: 4, upperArm: 8, foreArm: 9, vest: 10, phone: 11, mic: 12, belt: 13, face: 14, frame: 15, lens: 16, box: 17, call: 18 };
   const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
   const g2 = x => Math.exp(-x * x);
 
@@ -3497,17 +3502,37 @@ void main(){
     }
     return [HC[0] + (x - HC[0]) * k, HC[1] + (y - HC[1]) * k, HC[2] + (z - HC[2]) * k];
   }
-  // the hair cap sits 9% out from the skull, a little more on top (volume); style 3 shares it
+  // the hair cap sits 9% out from the skull, a little more on top (volume); style 3 shares it.
+  // Hairline height round the head: 1.733 at the forehead, 1.658 over the ears, 1.597 at the nape (low enough to meet the neck)
 const style3K = (a, t) => 1.07 + 0.035 * Math.max(0, t - 0.55);
-  const hairY = a => { const fr = Math.max(Math.sin(a), 0); return 1.618 + 0.115 * Math.pow(fr, 1.4) + 0.04 * Math.cos(a) ** 2 * (1 - fr); };
+  const hairY = a => { const fr = Math.max(Math.sin(a), 0); return 1.597 + 0.136 * Math.pow(fr, 1.4) + 0.061 * Math.cos(a) ** 2 * (1 - fr); };
 
+  /* Torso cross-sections, rows [y, half width, half depth, z offset], lofted from the crotch (0.86) to 1.56.
+     The top rows (1.42 up) are the shoulders and trapezius: they rise to meet the neck at the back and sides, so the
+     neck base sits at about 0.855 of the height and the neck shows only about 6 cm above the shoulders (less behind).
+     Do not lower or narrow these rows: with the old top (closing at 1.52) the neck read long and thin, worst from
+     behind and on seated people. The front of the neck stays visible through the neckline dip in torso() below. */
   function torsoTable(y) {
     const T = [[0.86, 0.0, 0.0, 0], [0.875, 0.13, 0.085, -0.004], [0.9, 0.158, 0.103, -0.01], [0.96, 0.17, 0.11, -0.016], [1.0, 0.164, 0.105, -0.012], [1.06, 0.148, 0.097, -0.004],
-      [1.14, 0.152, 0.101, 0.002], [1.23, 0.163, 0.113, 0.006], [1.31, 0.172, 0.117, 0.006], [1.38, 0.178, 0.11, 0.0], [1.42, 0.174, 0.098, -0.006], [1.455, 0.158, 0.088, -0.01], [1.485, 0.115, 0.074, -0.013], [1.505, 0.072, 0.062, -0.014], [1.52, 0.0, 0.0, -0.014]];
+      [1.14, 0.152, 0.101, 0.002], [1.23, 0.163, 0.113, 0.006], [1.31, 0.172, 0.117, 0.006], [1.38, 0.178, 0.11, 0.0],
+      [1.42, 0.176, 0.102, -0.005], [1.46, 0.163, 0.094, -0.009], [1.495, 0.13, 0.084, -0.012], [1.525, 0.092, 0.074, -0.014], [1.548, 0.066, 0.066, -0.014], [1.56, 0.0, 0.0, -0.014]];
     let i = 0; while (i < T.length - 2 && y > T[i + 1][0]) i++;
     const a = T[i], b = T[i + 1], k = sm(0, 1, (y - a[0]) / (b[0] - a[0]));
     return [a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k, a[3] + (b[3] - a[3]) * k];
   }
+  // the neckline: torso vertices drop by up to 4.2 cm at the front of the neck (front = max(sin angle, 0))
+  const neckDip = (y, a) => 0.042 * sm(1.43, 1.56, y) * Math.max(Math.sin(a), 0) ** 2;
+  // the neck: radius 0.071 at its base (1.47) to 0.062 at the top (1.585), its axis leaning slightly forward
+  const NECK = [[0, 1.47, -0.016], [0, 1.585, -0.008], 0.071, 0.062];
+  const neckAt = y => { const k = (y - 1.47) / 0.115; return [NECK[2] + (NECK[3] - NECK[2]) * k, NECK[0][2] + (NECK[1][2] - NECK[0][2]) * k]; };
+  // where the torso surface meets the neck at angle a (after the dip): the collar band sits on this line
+  const neckline = a => {
+    for (let y = 1.43; y < 1.56; y += 0.002) {
+      const [rx, rz, zo] = torsoTable(y), yy = y - neckDip(y, a), [nr, nz] = neckAt(yy);
+      if (Math.hypot(Math.cos(a) * rx, Math.sin(a) * rz + zo - nz) < nr + 0.002) return yy;
+    }
+    return 1.53;
+  };
   const torsoBone = y => (y < 1.04 ? 0 : y < 1.22 ? 1 : 2);
   // second bone and weight for the torso: pelvis/spine round y 1.04, spine/chest round 1.22 (weights meet at 0.5)
   const torsoS2 = y => { const a = sm(0.97, 1.11, y), b = sm(1.15, 1.29, y); return y < 1.04 ? [1, a] : y < 1.13 ? [0, 1 - a] : y < 1.22 ? [2, b] : [1, 1 - b]; };
@@ -3537,21 +3562,25 @@ const style3K = (a, t) => 1.07 + 0.035 * Math.max(0, t - 0.55);
       return { p, bone: 3, region: RG.hair, aux1: 2, aux2: 1 - i, hint: nrm([Math.cos(a), 0.1, Math.sin(a)]) };
     });
     ellipsoid(m, [0, 1.716, -0.098], 0.042, 0.038, 0.04, L ? 8 : 4, L ? 14 : 6, 4, RG.hair, 4);
-    // neck
-    capsule(m, [0, 1.47, -0.016], [0, 1.585, -0.008], 0.066, 0.058, L ? 5 : 2, L ? 16 : 6, 3, RG.skin, { b0: 2, b1: 4 });
-    // shirt collar
-    capsule(m, [0, 1.47, -0.014], [0, 1.505, -0.012], 0.071, 0.066, L ? 3 : 1, L ? 18 : 8, 2, RG.top, { b1: 3 });
+    // neck (NECK above): thick enough to read as a neck from behind, its base hidden by the trapezius
+    capsule(m, NECK[0], NECK[1], NECK[2], NECK[3], L ? 5 : 2, L ? 16 : 6, 3, RG.skin, { b0: 2, b1: 4 });
+    // shirt collar: a band 2 cm high lying on the neckline (high at the back, low in front). Its lower edge sits just
+    // outside the torso and grows with `build` like the torso does; its upper edge hugs the neck.
+    lathe(m, L ? 2 : 1, L ? 24 : 8, (t, a) => {
+      const y = neckline(a) - 0.005 + 0.022 * t, [nr, nz] = neckAt(y), r = nr + 0.0045 - 0.0027 * t, c = Math.cos(a), s = Math.sin(a);
+      return { p: [c * r, y, s * r + nz], bone: 2, region: RG.top, s2: [3, 0.4 * t], hint: [c, 0, s], bld: [c * r * 0.11 * (1 - t), 0, s * r * 0.11 * (1 - t)] };
+    });
     // torso and the hi-vis vest over it
-    const TR = L ? 18 : 8, TS = L ? 32 : 10;
+    const TR = L ? 22 : 9, TS = L ? 32 : 10;
     const torso = (k, y0, y1, region) => lathe(m, region === RG.vest ? (L ? 12 : 5) : TR, TS, (t, a) => {
       const y = y0 + (y1 - y0) * t, [rx, rz, zo] = torsoTable(y), fr = Math.max(Math.sin(a), 0);
       const x = Math.cos(a) * rx * k, z = Math.sin(a) * rz * k + zo;
       const fem = [x * (y < 1.03 ? 0.08 : y < 1.18 ? -0.07 * sm(1.03, 1.09, y) : y > 1.37 ? -0.045 : 0), 0, 0.03 * g2((y - 1.29) / 0.045) * Math.pow(fr, 1.5) * (1 - 0.5 * Math.abs(Math.cos(a)))];
       const bld = [x * 0.13, 0, z * 0.12 + 0.04 * g2((y - 1.13) / 0.06) * Math.pow(fr, 1.2)];
       const reg = region !== undefined ? region : y < 1.022 ? RG.bottom : y < 1.046 ? RG.belt : RG.top;
-      return { p: [x, y, z], bone: torsoBone(y), region: reg, aux1: region === RG.vest ? 1 : 0, fem, bld, hint: [Math.cos(a), 0, Math.sin(a)], s2: torsoS2(y) };
+      return { p: [x, y - neckDip(y, a), z], bone: torsoBone(y), region: reg, aux1: region === RG.vest ? 1 : 0, fem, bld, hint: [Math.cos(a), 0, Math.sin(a)], s2: torsoS2(y) };
     });
-    torso(1, 0.86, 1.515);
+    torso(1, 0.86, 1.56);
     torso(1.055, 1.02, 1.445, RG.vest);
     // arms (left +x, right -x), hands with thumbs
     const AR = L ? 12 : 5, AS = L ? 14 : 6;
@@ -3582,17 +3611,21 @@ const style3K = (a, t) => 1.07 + 0.035 * Math.max(0, t - 0.55);
       capsule(m, [sx * 0.1, 0.51, 0.012], [sx * 0.105, 0.095, -0.012], 0.054, 0.037, LR, L ? 14 : 6, sh, RG.bottom, { bulge: [0.28, 0.14, 0.2], bulgeBack: 1, bld: 0.1, b0: th });
       capsule(m, [sx * 0.106, 0.045, -0.07], [sx * 0.11, 0.04, 0.15], 0.046, 0.04, L ? 10 : 5, L ? 14 : 6, ft, RG.shoe, { ex: 1.0, ez: 0.92, floor: 0.0 });
     }
-    // a phone in the right hand, a microphone in the right hand (shown only for those poses)
-    const box = (c, s, bone, region) => {
+    // a phone in the right hand, a microphone in the right hand (shown only for those poses).
+    // box(): `screen` is the normal of the screen face, marked with aux1 = scrK (1 lit, 2 switched off)
+    const box = (c, s, bone, region, screen, scrK = 1) => {
       const base = m.p.length / 3, F6 = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
       for (const n of F6) {
-        const a = Math.abs(n[1]) > 0.5 ? [1, 0, 0] : [0, 1, 0], b = crs(n, a), k = m.p.length / 3;
-        for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) vert(m, { p: [0, 1, 2].map(i => c[i] + (n[i] + a[i] * x + b[i] * y) * s[i] * 0.5), bone, region, hint: n });
+        const a = Math.abs(n[1]) > 0.5 ? [1, 0, 0] : [0, 1, 0], b = crs(n, a), k = m.p.length / 3, lit = screen && n[0] === screen[0] && n[1] === screen[1] && n[2] === screen[2] ? scrK : 0;
+        for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) vert(m, { p: [0, 1, 2].map(i => c[i] + (n[i] + a[i] * x + b[i] * y) * s[i] * 0.5), bone, region, hint: n, aux1: lit });
         m.idx.push(k, k + 1, k + 2, k, k + 2, k + 3);
       }
       return base;
     };
-    box([-0.232, 0.775, 0.05], [0.075, 0.14, 0.012], 10, RG.phone);
+    // held up to film ('phone', screen lit, toward the holder); flat in the palm for a call ('call', screen toward the
+    // cheek and off, as phones do during a call)
+    box([-0.232, 0.775, 0.05], [0.075, 0.14, 0.012], 10, RG.phone, [0, 0, 1]);
+    box([-0.198, 0.8, 0.014], [0.012, 0.14, 0.072], 10, RG.call, [1, 0, 0], 2);
     capsule(m, [-0.228, 0.84, 0.035], [-0.232, 0.7, 0.05], 0.014, 0.022, L ? 8 : 3, L ? 10 : 5, 10, RG.mic);
     if (L) {
       // glasses: two rounded rims in front of the eyes, a bridge, arms back to the ears, tinted lenses
@@ -3707,6 +3740,30 @@ void pose(int P, float t, float ph, float beat, out vec3 A[17], out vec3 off){
     A[11] = vec3(-.45*s, 0., .02); A[14] = vec3(.45*s, 0., -.02); A[12] = vec3(.15 + .4*max(0., -cos(p)), 0., 0.); A[15] = vec3(.15 + .4*max(0., cos(p)), 0., 0.);
     A[5] = vec3(.35*s, 0., .08); A[8] = vec3(-.35*s, 0., -.08); A[6] = vec3(-.3, 0., 0.); A[9] = vec3(-.3, 0., 0.);
     off.y = .02*abs(cos(p)); A[0].y = .1*s;
+  } else if(P == 13 || P == 14){
+    // seated on a 0.46 m seat (thighs level, feet flat), p 0.72 m behind the centre of a 0.73 m desk
+    off = vec3(0., -.38, 0.); A[0] = vec3(0., 0., .015*sin(t*.31 + w));
+    A[11] = vec3(-1.47, 0., .05); A[14] = vec3(-1.47, 0., -.05); A[12] = vec3(1.37, 0., 0.); A[15] = vec3(1.37, 0., 0.); A[13].x = .1; A[16].x = .1;
+    float v = fract(ph*13.7) - .5;   // per-person variation
+    if(P == 13){ // typing: hands on a keyboard about 0.27 m in from the desk's near edge, in bursts with short pauses
+      A[1] = vec3(.06 + .01*sin(t*.4 + w), 0., 0.); A[2] = vec3(.06, 0., 0.);
+      A[3] = vec3(.06, .05*sin(t*.21 + w*2.), 0.); A[4] = vec3(.04 + .03*sin(t*.33 + w), .08*sin(t*.17 + w*3.), .02*sin(t*.27 + w));
+      float burst = smoothstep(-.3, .3, sin(t*.31 + w*5.) + .6*sin(t*.83 + w*2.));
+      float kL = burst*(.06*sin(t*(11.3 + 2.*v) + w*7.) + .035*sin(t*17.9 + w*3.)), kR = burst*(.06*sin(t*(12.7 - 2.*v) + w*5. + 1.7) + .035*sin(t*16.1 + w*2.));
+      A[5] = vec3(-.564 + .04*v, .85, -.43); A[6] = vec3(-.966 + .3*kL, -1.278, 0.); A[7] = vec3(.338 + kL, -.608 + .07*sin(t*1.3 + w), .15);
+      A[8] = vec3(-.564 - .04*v, -.85, .43); A[9] = vec3(-.966 + .3*kR, 1.278, 0.); A[10] = vec3(.338 + kR, .608 + .07*sin(t*1.1 + w + 2.), -.15);
+    } else { // sitting: leaning on the desk, forearms resting on it, the head turning slowly (listening, thinking)
+      off.z = .03;
+      A[1] = vec3(.26 + .01*sin(t*.4 + w), 0., 0.); A[2] = vec3(.2, 0., 0.);
+      float look = .3*smoothstep(-.5, .5, sin(t*.15 + w*4.)) - .15 + .1*v;
+      A[3] = vec3(-.2, .35*look, 0.); A[4] = vec3(-.16 + .03*sin(t*.29 + w), .65*look, .03*sin(t*.23 + w));
+      A[5] = vec3(-1.164, .457, -.43); A[6] = vec3(-.573, -.831, 0.); A[7] = vec3(-.184 + .05*sin(t*.7 + w), -.631, .243);
+      A[8] = vec3(-1.164, -.457, .43); A[9] = vec3(-.573, .831, 0.); A[10] = vec3(-.184, .631, -.243);
+    }
+  } else if(P == 15){ // on a call: phone flat against the right cheek, the head held still and tipped toward it
+    A[3] = vec3(.02, .02*sin(t*.3 + w), -.04); A[4] = vec3(.06 + .02*sin(t*.5 + w), -.08 + .03*sin(t*.23 + w), -.1);
+    A[8] = vec3(-1.214, -.665, .642); A[9] = vec3(-2.37, .793, 0.); A[10] = vec3(-.043, .323, -.26);
+    A[5] = vec3(-.1 + .05*sin(t*.4 + w), 0., .12); A[6] = vec3(-.35, 0., 0.);
   }
 }
 `;
@@ -3748,6 +3805,7 @@ void main(){
   if(rg == 4){ int mask = int(aB.z + .5); hide = hide || ((mask >> style) & 1) == 0; }
   if(rg == 10) hide = hide || !vest;
   if(rg == 11) hide = hide || P != 3;
+  if(rg == 18) hide = hide || P != 15;
   if(rg == 12) hide = true;   // the singer uses the stand microphone
   if(rg == 15 || rg == 16) hide = hide || (flags & 4) == 0;
   if(rg == 17) hide = hide || P != 11;
@@ -3765,7 +3823,8 @@ void main(){
   vec3 w = iA.xyz + vec3(cr*lp.x - sr*lp.z, lp.y, sr*lp.x + cr*lp.z);
   if(iD.x > 0.) w += vec3(-sr, 0., cr)*(mod(uTime*iD.x + iB.z*iD.y, iD.y) - iD.y*.5);
   vN = vec3(cr*ln.x - sr*ln.z, ln.y, sr*ln.x + cr*ln.z);
-  vW = w; vR = aP; vE = rg == 4 ? (int(aB.z + .5) == 4 ? 1. : aB.w) : 1.;
+  // vE: for hair, the hairline coordinate (0 at the hairline, 1 at the crown); for phones, 1 on the screen face
+  vW = w; vR = aP; vE = rg == 4 ? (int(aB.z + .5) == 4 ? 1. : aB.w) : (rg == 11 || rg == 18) ? aB.z : 1.;
   // colour and material by region (vM: rough, sss, kind 0 skin/1 cloth/2 hair/3 shoe/4 vest/5 phone/6 metal, 1 = face)
   vec3 col = iSkin; vec4 m = vec4(.5, .3, 0., 0.);
   if(rg == 14) m.w = 1.;
@@ -3777,7 +3836,7 @@ void main(){
   else if(rg == 8) { if(sleeves || aB.w < .4) { col = iTop; m = vec4(.85, .06, 1., 0.); } }
   else if(rg == 9) { if(sleeves) { col = iTop; m = vec4(.85, .06, 1., 0.); } }
   else if(rg == 10) { col = iVest; m = vec4(.7, .05, 4., 0.); }
-  else if(rg == 11) { col = vec3(.02); m = vec4(.2, 0., 5., 0.); }
+  else if(rg == 11 || rg == 18) { col = vec3(.02); m = vec4(.2, 0., 5., 0.); }
   else if(rg == 12) { col = vec3(.04); m = vec4(.3, 0., 6., 0.); }
   else if(rg == 15) { col = vec3(.03, .028, .026); m = vec4(.28, 0., 6., 0.); }
   else if(rg == 16) { col = vec3(.01, .012, .015); m = vec4(.04, 0., 7., 0.); }
@@ -3863,7 +3922,9 @@ void main(){
     for(int i=0;i<8;i++){ if(i >= uNPL) break; vec3 d = normalize(uPL[i].xyz - vW); emi += stripe*uPC[i]*pow(max(dot(V, d), 0.), 8.)*.4; }
     rough = mix(.75, .3, stripe);
   } else if(kind == 5){
-    emi = vec3(.75, .85, 1.)*1.8;
+    // phone: the screen face glows (filming), the rest is dark plastic; on a call the screen is off (glossy black glass)
+    float scr = step(.5, vE);
+    emi = vec3(.75, .85, 1.)*1.8*scr*step(vE, 1.5); rough = mix(.35, .08, scr);
   } else if(kind == 6){
     f0 = .5; rough = .3;
   } else if(kind == 7){
@@ -4752,7 +4813,8 @@ const A = (window.A = { on: false, muted: false, speed: 1 });
 </script>
 <script>
 'use strict';
-/* Builders shared by scenes: simple box figures and saplings (fallbacks when a module is missing), curves.
+/* Builders shared by scenes: simple box figures and saplings (fallbacks when a module is missing), curves, and small
+   round props as one lit mesh (W.meshB, W.ell, W.cup, W.shade, W.toMesh).
    A map of any land (night lights, coasts, relief) is the optional add-on map.js. */
 const W = (window.W = {});
 (() => {
@@ -4793,6 +4855,89 @@ const W = (window.W = {});
     for (let i = 1; i <= N; i++) { const u = i / N, p = q(u); const l = Math.hypot(p[0] - prev[0], p[1] - prev[1], p[2] - prev[2]); d += l; acc += l; prev = p; if (acc >= step) { pts.push({ p, d, u }); acc = 0; } }
     return { pts, len: d };
   };
+
+  /* ---------- small round props as one lit mesh ----------
+     Boxes read as boxes within 1 to 2 m of the camera: mugs, lamp shades, fruit, stones, knobs and other small round
+     things go into one mesh instead. In build():
+       const M = W.meshB();
+       W.cup(M, [x, y, z], 0.042, 0.095, hex('#e8e2d6'), hex('#3a2416'), 0.6);
+       W.ell(M, [x, y, z], [0.04, 0.03, 0.04], hex('#c0392b'));
+       mesh = W.toMesh(M);
+     In draw() (every pass, so they cast shadows): R.mesh(mesh, { rough: 0.32, detail: 0, bump: 0 }).
+     Positions are world space in metres, colours linear (F.hex). rotY follows the box convention (W.rot): local +z
+     turns to (-sin rotY, 0, cos rotY). */
+  W.meshB = () => ({ p: [], n: [], c: [], idx: [] });
+  const vtx = (M, p, n, c) => { const l = Math.hypot(n[0], n[1], n[2]) || 1; M.p.push(p[0], p[1], p[2]); M.n.push(n[0] / l, n[1] / l, n[2] / l); M.c.push(c[0], c[1], c[2]); };
+  const grid = (M, ni, nj, wrapJ, fn) => {   // fn(i, j) -> [position, normal, colour]; rows i, columns j (wrapping if wrapJ)
+    const base = M.p.length / 3, nc = wrapJ ? nj : nj + 1;
+    for (let i = 0; i <= ni; i++) for (let j = 0; j < nc; j++) { const [p, n, c] = fn(i, j); vtx(M, p, n, c); }
+    for (let i = 0; i < ni; i++) for (let j = 0; j < nj; j++) {
+      const a = base + i * nc + j, b = base + i * nc + ((j + 1) % nc), c = a + nc, d = b + nc;
+      M.idx.push(a, c, b, b, c, d);
+    }
+  };
+  // surface of revolution round a vertical axis through c. pts: [[radius, y], ...] walked with the solid on the left
+  // (anticlockwise in the radius-y plane), so normals face out of the solid. sg -1 mirrors it upside down.
+  const rev = (M, c, pts, col, segs, sg = 1) => {
+    const N = pts.map((q, i) => {
+      const a = pts[Math.max(i - 1, 0)], b = pts[Math.min(i + 1, pts.length - 1)], dr = b[0] - a[0], dy = b[1] - a[1];
+      return [dy, -dr];
+    });
+    grid(M, pts.length - 1, segs, true, (i, j) => {
+      const an = (j / segs) * Math.PI * 2, ca = Math.cos(an), sa = Math.sin(an), [r, y] = pts[i], [nr, ny] = N[i];
+      return [[c[0] + ca * r, c[1] + sg * y, c[2] + sa * r], [ca * nr, sg * ny, sa * nr], col];
+    });
+  };
+  const arc = (cx, cy, rad, a0, a1, n) => Array.from({ length: n + 1 }, (_, i) => { const a = a0 + ((a1 - a0) * i) / n; return [cx + Math.cos(a) * rad, cy + Math.sin(a) * rad]; });
+
+  // ellipsoid at c with radii [rx, ry, rz], turned by rotY: fruit, stones, a bun, a knob, a moth's body
+  W.ell = (M, c, r, col, nu = 16, nv = 10, rotY = 0) => {
+    const cy = Math.cos(rotY), sy = Math.sin(rotY);
+    grid(M, nv, nu, true, (i, j) => {
+      const ph = (i / nv) * Math.PI, th = (j / nu) * Math.PI * 2, s = Math.sin(ph);
+      const x = Math.cos(th) * s, y = -Math.cos(ph), z = Math.sin(th) * s;
+      const n = [x / r[0], y / r[1], z / r[2]];
+      return [[c[0] + cy * x * r[0] - sy * z * r[2], c[1] + y * r[1], c[2] + sy * x * r[0] + cy * z * r[2]], [cy * n[0] - sy * n[2], n[1], sy * n[0] + cy * n[2]], col];
+    });
+  };
+
+  // a mug: outer wall (a little narrower at the foot), rounded rim, inner wall, the drink (or an empty floor when
+  // drink is null) and a handle on the side handleRotY points to (null: no handle, for a glass, a pot or a bowl).
+  // b = centre of the base on the table.
+  W.cup = (M, b, r, h, col, drink, handleRotY = 0) => {
+    const wall = Math.max(0.0035, r * 0.09), rb = r * 0.9, ri = r - wall, lip = wall / 2, seg = 28;
+    const level = drink ? h * 0.82 : h * 0.07;
+    rev(M, b, [[0, 0], [rb * 0.97, 0], [rb, 0.002]], col, seg);
+    rev(M, b, [[rb, 0.002], [r, h], ...arc(r - lip, h, lip, 0, Math.PI, 6).slice(1), [ri, h * 0.98], [ri - (r - rb) * 0.3, level]], col, seg);
+    rev(M, b, [[ri - (r - rb) * 0.3, level], [0, level]], drink || col, seg);
+    if (handleRotY === null) return;
+    // handle: a tube along a D-shaped curve that leaves the wall low, swings out and joins it again near the rim;
+    // its ends sit inside the wall's thickness and thin out there
+    const d = [-Math.sin(handleRotY), Math.cos(handleRotY)], tr = Math.max(0.0035, r * 0.11), out = h * 0.3, half = h * 0.27, ym = h * 0.5;
+    const curve = th => { const y = ym + half * Math.sin(th); return [rb + ((r - rb) * y) / h - wall / 2 + out * Math.cos(th), y]; };   // [distance from the axis, height]
+    const NU = 18, NV = 8, side = [-d[1], 0, d[0]];
+    grid(M, NU, NV, true, (i, j) => {
+      const th = -Math.PI / 2 + (i / NU) * Math.PI, [q, y] = curve(th), e = 0.001, [q2, y2] = curve(th + e), [q1, y1] = curve(th - e), rr = tr * (0.55 + 0.45 * Math.cos(th));
+      const t = [(q2 - q1) * d[0], y2 - y1, (q2 - q1) * d[1]], tl = Math.hypot(t[0], t[1], t[2]);
+      const T = [t[0] / tl, t[1] / tl, t[2] / tl], N2 = [T[1] * side[2] - T[2] * side[1], T[2] * side[0] - T[0] * side[2], T[0] * side[1] - T[1] * side[0]];
+      const a = (j / NV) * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a), n = [side[0] * ca + N2[0] * sa, side[1] * ca + N2[1] * sa, side[2] * ca + N2[2] * sa];
+      return [[b[0] + d[0] * q + n[0] * rr, b[1] + y + n[1] * rr, b[2] + d[1] * q + n[2] * rr], n, col];
+    });
+  };
+
+  // a lamp shade: a cone opening at o (radius rB) and rising by h (radius rT at the top, closed there), an inner wall
+  // 3 mm inside the outer one (any closer and the two flicker), a rolled rim joining them at the opening.
+  // A negative h opens upward (an uplighter).
+  W.shade = (M, o, rB, rT, h, col, inside, seg = 36) => {
+    const sg = h < 0 ? -1 : 1, H = Math.abs(h), l = Math.hypot(H, rB - rT), nr = H / l, ny = (rB - rT) / l, k = 0.003;
+    const iB = [rB - k * nr, -k * ny], iT = [rT - k * nr, H - k * ny];
+    rev(M, o, [[rB, 0], [rT, H], [rT * 0.98, H + k * 0.3], [0, H + k * 0.3]], col, seg, sg);
+    rev(M, o, [[0, H - k], [iT[0] * 0.98, H - k], iT, iB], inside, seg, sg);
+    const ao = Math.atan2(ny, nr);   // from the inner edge round under the opening to the outer edge
+    rev(M, o, arc((rB + iB[0]) / 2, iB[1] / 2, k / 2, ao + Math.PI, ao + Math.PI * 2, 5), col, seg, sg);
+  };
+
+  W.toMesh = M => F.mesh({ p: new Float32Array(M.p), n: new Float32Array(M.n), c: new Float32Array(M.c), idx: new Uint32Array(M.idx) });
 
 })();
 
