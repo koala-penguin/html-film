@@ -1,0 +1,62 @@
+name: Bug report
+description: Something in the engine, a module, the build or the skill workflow does not work.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Please do not paste private details: if your film is about a real organisation, a small example that shows the problem is enough.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where is the problem?
+      options:
+        - "Engine (rendering, light, shadows, camera)"
+        - "A module (people, foliage, vehicles, props, water, map)"
+        - "Sound or controls"
+        - "Build or packaging (build.mjs, tools/build.py, scripts/package.py)"
+        - "The skill workflow (what the agent asks, writes or checks)"
+        - "Docs"
+        - "Something else"
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to see it
+      description: Steps, or a dev URL that shows it (the URL options are listed in CONTRIBUTING.md).
+      placeholder: |
+        1. Copy the starter template and run node build.mjs
+        2. Open src/index.html?mute&still&at=street:8
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: console
+    attributes:
+      label: Browser console output
+      description: Errors and warnings, if any. Shader compile errors print the numbered source.
+      render: text
+  - type: textarea
+    id: frames
+    attributes:
+      label: Frames or screenshots
+      description: Drag images here. For anything visual, a contact sheet (?sheet=) helps.
+  - type: input
+    id: system
+    attributes:
+      label: Browser, operating system and GPU
+      placeholder: For example Chrome on Windows 11 with a laptop iGPU
+    validations:
+      required: true
+  - type: input
+    id: agent
+    attributes:
+      label: Agent and model (if the problem is in the skill workflow)
+      placeholder: Claude Code, claude.ai, or another agent

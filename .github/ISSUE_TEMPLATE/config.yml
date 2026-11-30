@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Open tasks (roadmap)
+    url: https://github.com/koala-penguin/html-film/issues/1
+    about: Every open task, with where to start in the code and when it counts as done. Comment on one to take it.
+  - name: How to contribute
+    url: https://github.com/koala-penguin/html-film/blob/main/CONTRIBUTING.md
+    about: Forks and pull requests, the two skill copies, checks and frames.

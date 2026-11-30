@@ -1,0 +1,59 @@
+name: Idea or new building block
+description: Something a film should be able to show or do, such as a new module, an engine feature or a better check.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Before you start, look at the [open tasks](https://github.com/koala-penguin/html-film/issues/1): your idea may already have an issue with notes on where to start. If so, comment there instead.
+  - type: textarea
+    id: what
+    attributes:
+      label: What should a film be able to show or do?
+      description: Describe it the way a plain request would, for example "a harbour with fishing boats at dawn", and say what is missing today.
+    validations:
+      required: true
+  - type: dropdown
+    id: roadmap
+    attributes:
+      label: Which roadmap item does it serve?
+      options:
+        - "1. Quality without a ceiling"
+        - "2. Any scene from a plain request"
+        - "3. Any agent, any model"
+        - "None of these"
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What kind of change is it?
+      options:
+        - "A new module"
+        - "Extending a module (people, foliage, vehicles, props, water, map)"
+        - "An engine feature"
+        - "The skill workflow (SKILL.md, references)"
+        - "Tooling or CI"
+        - "Docs"
+    validations:
+      required: true
+  - type: textarea
+    id: approach
+    attributes:
+      label: How might it work? (optional)
+      description: An API sketch, the files you would touch, a triangle and speed budget.
+  - type: textarea
+    id: references
+    attributes:
+      label: References (optional)
+      description: Links or images that show what it should look like. Only images you may share.
+  - type: dropdown
+    id: help
+    attributes:
+      label: Would you like to build it?
+      options:
+        - "Yes, I would like to build it"
+        - "Yes, with some help"
+        - "No, just suggesting"
+    validations:
+      required: true

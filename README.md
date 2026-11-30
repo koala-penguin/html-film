@@ -79,19 +79,19 @@ docs/                              README images and the live demo (GitHub Pages
 
 ## Roadmap
 
-1. **Quality without a ceiling.** Keep raising the realism of everything the engine draws (people up close, faces and hands, cloth, water, weather, interiors, cities) until any frame holds up at any distance.
-2. **Any scene from a plain request.** Ask for "a fishing village at dawn" or "a server room at 3 a.m." and get it, without careful prompt engineering: more building blocks (buildings, vehicles, animals, interiors, weather), smarter scene assembly, and quality checks the agent runs on its own.
-3. **Any agent, any model.** The same skill working across providers:
+1. **Quality without a ceiling.** Keep raising the realism of everything the engine draws (people up close, faces and hands, cloth, water, weather, interiors, cities) until any frame holds up at any distance. ([Open issues](https://github.com/koala-penguin/html-film/labels/roadmap%3A%20quality))
+2. **Any scene from a plain request.** Ask for "a fishing village at dawn" or "a server room at 3 a.m." and get it, without careful prompt engineering: more building blocks (buildings, vehicles, animals, interiors, weather), smarter scene assembly, and quality checks the agent runs on its own. ([Open issues](https://github.com/koala-penguin/html-film/labels/roadmap%3A%20any%20scene))
+3. **Any agent, any model.** The same skill working across providers ([open issues](https://github.com/koala-penguin/html-film/labels/roadmap%3A%20any%20agent)):
    - [x] Claude: Claude Code and claude.ai
    - [ ] Google Gemini: Antigravity
    - [ ] OpenAI ChatGPT: Codex
    - [ ] Local LLMs
 
-Want to help with one of these? Open an issue to say what you are working on, then send a pull request.
+**Want to help?** [Issue #1](https://github.com/koala-penguin/html-film/issues/1) lists every open task, each with where to start in the code and when it counts as done. New here? Try a [good first issue](https://github.com/koala-penguin/html-film/labels/good%20first%20issue). Comment on the issue you take so nobody doubles up, then send a pull request.
 
 ## Contributing
 
-Contributions are welcome: new modules (animals, boats, buildings, weather), engine improvements, better checks, support for more agents. Changes go through pull requests and need one approving review before they are merged. See [CONTRIBUTING.md](CONTRIBUTING.md).
+Contributions are welcome: new modules (animals, boats, buildings, weather), engine improvements, better checks, support for more agents. Changes go through pull requests and need one approving review before they are merged. See [CONTRIBUTING.md](CONTRIBUTING.md) for how, and [issue #1](https://github.com/koala-penguin/html-film/issues/1) for what to work on.
 
 ## License
 

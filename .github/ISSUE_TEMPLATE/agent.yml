@@ -1,0 +1,56 @@
+name: Support another agent or model
+description: Report how the skill runs in an agent or model other than Claude, or offer to add support for one.
+labels: ["enhancement", "roadmap: any agent"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        These already have issues: [Gemini CLI and Antigravity](https://github.com/koala-penguin/html-film/issues/15), [OpenAI Codex](https://github.com/koala-penguin/html-film/issues/16) and [local LLMs](https://github.com/koala-penguin/html-film/issues/17). If yours is one of them, a comment there is best. Use this form for any other agent, harness or model.
+  - type: input
+    id: agent
+    attributes:
+      label: Agent or harness
+      placeholder: Name and version
+    validations:
+      required: true
+  - type: input
+    id: model
+    attributes:
+      label: Model or models
+      placeholder: Name and size, and whether it runs through an API or locally
+    validations:
+      required: true
+  - type: dropdown
+    id: loading
+    attributes:
+      label: How did you load the skill?
+      options:
+        - "As a SKILL.md skill (the agent supports them)"
+        - "Through a context or rules file"
+        - "Pasted or attached by hand"
+        - "Not tried yet"
+    validations:
+      required: true
+  - type: textarea
+    id: worked
+    attributes:
+      label: What worked?
+  - type: textarea
+    id: broke
+    attributes:
+      label: What broke?
+      description: Loading, the first questions, file tools, the build, the frame checks, or the film itself. Quote any errors.
+  - type: textarea
+    id: changes
+    attributes:
+      label: What would need to change? (optional)
+  - type: dropdown
+    id: help
+    attributes:
+      label: Would you like to add support?
+      options:
+        - "Yes, I would like to send a pull request"
+        - "Yes, with some help"
+        - "No, just reporting"
+    validations:
+      required: true

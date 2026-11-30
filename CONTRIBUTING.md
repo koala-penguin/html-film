@@ -10,7 +10,9 @@ Nobody pushes to `main` directly except the maintainer. Everyone else:
 2. Open a pull request against `main`. Fill in the checklist in the template.
 3. CI runs the checks below. One approving review from a maintainer is required, and every review conversation must be resolved, before the pull request can be merged.
 
-For bigger changes (a new module, an engine change, support for another agent), open an issue first so we can agree on the approach.
+Looking for something to do? [Issue #1](https://github.com/koala-penguin/html-film/issues/1) lists the open tasks, and issues labelled [good first issue](https://github.com/koala-penguin/html-film/labels/good%20first%20issue) are small and self-contained. Comment on an issue before you start so nobody doubles up.
+
+For bigger changes (a new module, an engine change, support for another agent), open an issue first so we can agree on the approach. The issue forms ask for what we need.
 
 ## The two copies
 
