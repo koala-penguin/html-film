@@ -1,0 +1,37 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: The two skill copies match (except SKILL.md)
+        run: python scripts/package.py --check
+
+      - name: JavaScript syntax
+        run: |
+          for f in $(git ls-files '*.js' '*.mjs'); do node --check "$f"; done
+
+      - name: Starter film builds, and Node and Python give the same file
+        run: |
+          cp -r html-film-claude-code/html-film/assets/template /tmp/starter-film
+          cd /tmp/starter-film
+          node build.mjs
+          mv dist/starter-film.html /tmp/node.html
+          python tools/build.py
+          cmp /tmp/node.html dist/starter-film.html

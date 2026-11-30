@@ -1,0 +1,15 @@
+# build outputs (zips are attached to GitHub Releases instead)
+dist/
+*.zip
+
+# local test films, screenshots and tool output
+my-test-film/
+screenshots/
+.playwright-mcp/
+node_modules/
+__pycache__/
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
